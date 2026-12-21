@@ -71,6 +71,8 @@ export class Hero {
   update(dt, inp, game) {
     const w = game.world, cam = game.cam, P = this.pos;
     this.time += dt; this.t += dt;
+    // beim Reiten bewegt der Steinbock den Helden (mount.js)
+    if (this.frozen === 'ride') { this.inv = 0; this.shielding = false; this.state = 'free'; this.animate(dt, null); return; }
     this.inv = Math.max(0, this.inv - dt);
     this.bellJig = Math.max(0, this.bellJig - dt * 3);
     const tgt = game.lock;
@@ -212,6 +214,7 @@ export class Hero {
     else if (this.frozen === 'bell') { name = 'Bell'; o = { fade: 0.2, speed: 0.6 + this.bellJig * 1.2 }; }
     else if (this.frozen === 'blow' || this.frozen === 'raft') { name = 'Bell'; o = { fade: 0.2, speed: 0.5 }; }
     else if (this.frozen === 'item') { name = 'Cheer'; o = { fade: 0.15 }; }
+    else if (this.frozen === 'ride') { name = 'Ride'; o = { fade: 0.2 }; }
     else if (this.state === 'climb' || !this.grounded) { name = 'Air'; o = { fade: 0.1 }; }
     else if (this.shielding) { name = 'Block'; o = { fade: 0.1 }; }
     else if (this.speed > 0.5) {
@@ -222,7 +225,7 @@ export class Hero {
       else if (this.speed < 4.2) { name = 'Run'; o.speed = clamp(this.speed / 2.9, 0.8, 1.6); }
       else { name = 'Sprint'; o.speed = clamp(this.speed / 5.6, 0.75, 1.15); }
     }
-    m.turn = turn; m.twist = twist;
+    m.turn = turn; m.twist = twist; m.ride = this.frozen === 'ride';
     m.play(name, o);
     m.update(dt);
     this.shieldK = damp(this.shieldK, this.shielding ? 1 : 0, 22, dt);
@@ -236,7 +239,7 @@ export class Hero {
     m.staffBack.visible = m.shieldBack.visible = !inHand;
     m.beltBell.visible = this.hasBell && !m.bell.visible;
     // leichte Neigung in die Laufrichtung
-    m.inner.rotation.x = damp(m.inner.rotation.x, this.state === 'free' && this.grounded ? run * 0.07 : 0, 10, dt);
+    m.inner.rotation.x = damp(m.inner.rotation.x, this.state === 'free' && this.grounded && !m.ride ? run * 0.07 : 0, 10, dt);
 
     // Schlagspur ausblenden
     if (this.arc.visible) {

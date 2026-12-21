@@ -97,8 +97,9 @@ const KINDS = {
   alban: { body: 'm', kleid: 'kleid_alban', haut: 'haut_m', hair: ['Haar_Buzzed', 'Haar_Beard'], hairCol: 0xd4d2cc, scale: 0.93, head: 1.0, hatY: 1.765, hat: 0xd9a63a }
 };
 // Namen der Bewegungen im Spiel -> Bewegungen aus der Sammlung
-const MOVES = { Idle: 'Idle_Loop', Talk: 'Idle_Talking_Loop', Walk: 'Walk_Loop', Run: 'Jog_Fwd_Loop', Sprint: 'Sprint_Loop', Roll: 'Roll', Air: 'Jump_Loop',
+const MOVES = { Idle: 'Idle_Loop', Talk: 'Idle_Talking_Loop', Walk: 'Walk_Loop', Run: 'Jog_Fwd_Loop', Sprint: 'Sprint_Loop', Roll: 'Roll', Air: 'Jump_Loop', Ride: 'Idle_Loop',
   Hurt: 'Hit_Chest', Block: 'Idle_Shield_Loop', Bell: 'Idle_Lantern_Loop', Cheer: 'Idle_Lantern_Loop', Hit1: 'Sword_Regular_A', Hit2: 'Sword_Regular_B', Hit3: 'Sword_Regular_C' };
+export const RIDE = { spread: 0.6, thigh: -0.5, calf: 0.7, shin: 0.3, arm: 0.62, fore: 0.45 };   // Reithaltung: Beine spreizen, Ober- und Unterschenkel nachstellen
 const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 
 export function makeChar(kind) {
@@ -175,6 +176,12 @@ export function makeChar(kind) {
       b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(_pq);
       _rq.setFromAxisAngle(_up, tw);
       b.quaternion.premultiply(_pq).premultiply(_rq).premultiply(_pq.invert());
+    }
+    // im Sattel: die Beine links und rechts am Bauch des Reittiers herunter
+    if (C.ride) {   // im Sattel: Beine über die Flanken, Knie leicht vor, Hände nach vorn an den Hals
+      bones.thigh_l.rotateZ(-RIDE.spread); bones.thigh_r.rotateZ(RIDE.spread); bones.thigh_l.rotateX(RIDE.thigh); bones.thigh_r.rotateX(RIDE.thigh);
+      bones.calf_l.rotateX(RIDE.calf); bones.calf_r.rotateX(RIDE.calf); bones.calf_l.rotateZ(RIDE.shin); bones.calf_r.rotateZ(-RIDE.shin);
+      bones.upperarm_l.rotateX(RIDE.arm); bones.upperarm_r.rotateX(RIDE.arm); bones.lowerarm_l.rotateX(RIDE.fore); bones.lowerarm_r.rotateX(RIDE.fore);
     }
     if (C.blow && C.blow.visible) { const h = C.blow; h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()).multiply(_rq.setFromAxisAngle(_up, C.aimYaw || 0)); const k = C.pump || 0; h.userData.top.rotation.x = -0.34 + k * 0.3; h.userData.skin.scale.y = 1 - k * 0.8; }
     for (const h of hang) if (h.visible) { h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()); }

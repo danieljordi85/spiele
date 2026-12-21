@@ -330,8 +330,9 @@ export class Bird {
       this.goal.set(target.x + Math.cos(this.time * 2.4) * 0.45, target.height + 0.75 + Math.sin(this.time * 4) * 0.08, target.z + Math.sin(this.time * 2.4) * 0.45);
     } else {
       const s = Math.sin(hero.yaw), c = Math.cos(hero.yaw);
-      // schräg rechts hinter der Schulter
-      this.goal.set(hero.pos.x - c * 0.85 + s * 0.15, hero.pos.y + 1.6 + Math.sin(this.time * 2.1) * 0.07, hero.pos.z + s * 0.85 + c * 0.15);
+      // schräg rechts hinter der Schulter; beim Reiten weiter aussen und höher, damit er nicht im Steinbock steckt
+      const side = hero.frozen === 'ride' ? 1.5 : 0.85, up = hero.frozen === 'ride' ? 2.7 : 1.6;
+      this.goal.set(hero.pos.x - c * side + s * 0.15, hero.pos.y + up + Math.sin(this.time * 2.1) * 0.07, hero.pos.z + s * side + c * 0.15);
     }
     const k = target ? 60 : 34, dmp = target ? 11 : 8;
     this.vel.x += ((this.goal.x - this.pos.x) * k - this.vel.x * dmp) * dt;

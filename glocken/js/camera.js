@@ -45,6 +45,14 @@ export class CamRig {
         // auf dem Floss: weiter weg und von oben, damit man über das Segel hinweg sieht, wohin man fährt
         wantDist = 11.5; fx = hx + Math.sin(hero.yaw) * 2.5; fz = hz + Math.cos(hero.yaw) * 2.5;
         if (this.manualT > 1.2) this.pitch = damp(this.pitch, 0.6, 1.6, dt);
+      } else if (this.ride) {
+        // im Sattel: etwas weiter weg und höher, im Galopp noch ein Stück mehr
+        wantDist = 5.4 + clamp(hero.speed, 0, 11) * 0.13; fy = hy + 1.55; wantFov = 52 + clamp(hero.speed - 5, 0, 6) * 0.9;
+        if (hero.speed > 1.2 && this.manualT > 0.7) {
+          const diff = angDiff(this.yaw, hero.yaw);
+          this.yaw += diff * (1 - Math.exp(-2.2 * dt));
+          if (this.manualT > 2) this.pitch = damp(this.pitch, 0.3, 0.9, dt);
+        }
       } else if (this.recenterT > 0) {
         this.recenterT -= dt;
         this.yaw = dampAng(this.yaw, this.recenterYaw, 13, dt);

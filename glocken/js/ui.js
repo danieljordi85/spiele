@@ -22,7 +22,25 @@ export class UI {
   }
   action(label) { if ($('action-label').textContent !== label) $('action-label').textContent = label; }
   // auf dem Floss: der Daumen lenkt, die Kampf-Knöpfe ruhen
-  boat(on) { const t = on ? 'Lenken' : 'Laufen'; if ($('joy-hint').textContent !== t) { $('joy-hint').textContent = t; document.body.classList.toggle('boat', on); } }
+  // im Sattel ('ride'): der Daumen lenkt den Steinbock, Rolle wird zu Absteigen
+  steer(mode) {
+    if (mode === this.mode) return; this.mode = mode;
+    document.body.classList.toggle('boat', mode === 'boat'); document.body.classList.toggle('ride', mode === 'ride');
+    $('joy-hint').textContent = mode === 'boat' ? 'Lenken' : mode === 'ride' ? 'Reiten' : 'Laufen'; $('btn-roll').textContent = mode === 'ride' ? 'Absteigen' : 'Rolle';
+  }
+  // Knopf zum Rufen des Steinbocks
+  callButton(show, name) { const b = $('btn-call'); if (b.hidden === !show) return; b.hidden = !show; if (show) b.textContent = '🐐 ' + name + ' rufen'; }
+  // Namen für den Steinbock aussuchen: einen Vorschlag antippen oder einen eigenen schreiben
+  askName(list) {
+    return new Promise((res) => {
+      const box = $('bock-picks'), inp = $('bock-input'); box.innerHTML = ''; inp.value = '';
+      const done = (n) => { n = String(n || '').replace(/[<>&"']/g, '').trim().slice(0, 12) || list[0]; $('bockname').classList.add('hide'); inp.blur(); res(n); };
+      for (const n of list) { const b = document.createElement('button'); b.className = 'pick'; b.type = 'button'; b.textContent = n; b.addEventListener('click', () => done(n)); box.appendChild(b); }
+      $('bock-ok').onclick = () => done(inp.value);
+      inp.onkeydown = (e) => { if (e.key === 'Enter') done(inp.value); };
+      $('bockname').classList.remove('hide');
+    });
+  }
   lock(on) { document.body.classList.toggle('locked', on); }
   bellButton(show) { $('btn-bell').hidden = !show; }
   bellPanel(show) { document.body.classList.toggle('bellmode', show); }

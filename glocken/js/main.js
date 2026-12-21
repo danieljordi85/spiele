@@ -14,6 +14,7 @@ import { Dummy, Thresher, Guardian, Npc, SleepFlower, Crystal, Bird } from './th
 import { angDiff, clamp } from './util.js';
 import { Stage1 } from './stage1.js';
 import { Stage2 } from './stage2.js';
+import { loadMount, Mount } from './mount.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -59,7 +60,7 @@ function applyLevel() {
 window.addEventListener('resize', resize);
 resize();
 
-await Promise.all([loadChars(), loadNature(), loadCritters()]);
+await Promise.all([loadChars(), loadNature(), loadCritters(), loadMount()]);
 world = new World(scene);
 applyLevel(); resize();
 const fx = new Fx(scene, camera, renderer);
@@ -77,7 +78,7 @@ const targets = [...dummies, thresher, ...critters];
 const guardian = new Guardian(scene, world, 0, 30.2);
 const flowers = [new SleepFlower(scene, -6.5, -13.5), new SleepFlower(scene, 6, 23.5), new SleepFlower(scene, -25, 1.5)];
 const crystals = [new Crystal(scene, -22, 2.1, 14), new Crystal(scene, -22.2, 1.0, 24.9), new Crystal(scene, -10.95, 2.0, -12.4)];
-const TOTAL = 17;
+let TOTAL = 17;
 const bird = new Bird(scene);
 let hero = new Hero(scene, 'flurin');
 
@@ -129,15 +130,18 @@ function struck(from, reach) {
 const api = {
   scene, world, fx, ui, cam, bird, G, critters, targets, crystals, after, wait, struck, lite: LITE,
   get hero() { return hero; }, get stage() { return stage; },
-  setStage: (n) => setStage(n), refresh: () => refreshObjective(), exitBell: () => exitBell(), done: () => finishStage(1), done2: () => finishStage(2)
+  setStage: (n) => setStage(n), save: () => save(), refresh: () => refreshObjective(), exitBell: () => exitBell(), done: () => finishStage(1), done2: () => finishStage(2)
 };
 const s1 = new Stage1(api);
 // Stufe 2: Seetor, Spiegelsee, Seehalle
 api.s1 = s1;
 const s2 = new Stage2(api);
+// Der Steinbock zum Reiten und der Bocksfels auf der Weiten Matte (seine drei Bergkristalle kommen hinten an die Liste)
+const mount = new Mount(api);
+if (mount.on) TOTAL += 3;
 const story = () => (stage >= 13 ? s2 : s1);
 // Alles, wo der grosse Knopf etwas anderes macht als schlagen: reden, öffnen, anzünden
-const spots = [{ x: npc.x, z: npc.z, y: 2.08, r: 3.1, label: '💬 Reden', btn: 'Reden', ok: () => true, act: () => talk(), tip: 'Tipp auf die Sprechblase beim Glöckner oder unten rechts auf Reden.' }, ...s1.spots, ...s2.spots];
+const spots = [{ x: npc.x, z: npc.z, y: 2.08, r: 3.1, label: '💬 Reden', btn: 'Reden', ok: () => true, act: () => talk(), tip: 'Tipp auf die Sprechblase beim Glöckner oder unten rechts auf Reden.' }, ...s1.spots, ...s2.spots, ...mount.spots];
 let spot = null, spotLabel = '';
 
 // Spielstand: wird bei jedem Schritt der Geschichte gemerkt, damit man später weiterspielen kann
@@ -146,7 +150,7 @@ let who = 'flurin';
 const flw = [0, 0, 0];   // Schlafblumen: 0 schläft, 1 wach, 2 Kristall eingesammelt
 function save() {
   if (stage < 1) return;
-  try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, who, stage, flw, taken: crystals.map((c, i) => (c.taken && c.flower === undefined ? i : -1)).filter((i) => i >= 0) })); } catch (e) { /* kein Speicher: dann eben ohne */ }
+  try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, who, stage, flw, bock: mount.saveData() || undefined, taken: crystals.map((c, i) => (c.taken && c.flower === undefined ? i : -1)).filter((i) => i >= 0) })); } catch (e) { /* kein Speicher: dann eben ohne */ }
 }
 function loadSave() {
   try { const d = JSON.parse(localStorage.getItem(SAVE) || 'null'); return d && d.v === 1 && d.stage >= 1 ? d : null; } catch (e) { return null; }
@@ -278,7 +282,7 @@ function weckruf() {
       after(0.9, () => { const c = new Crystal(scene, f.x, 0, f.z + 0.75); c.flower = i; crystals.push(c); fx.burst('sparkle', f.x, 0.6, f.z, 12); });
     }
   });
-  s1.weckruf(P.x, P.z); s2.weckruf(P.x, P.z);
+  s1.weckruf(P.x, P.z); s2.weckruf(P.x, P.z); mount.weckruf(P.x, P.z);
   if (guardian.state === 'sleep' && Math.hypot(guardian.x - P.x, guardian.z - P.z) < 12) after(0.5, wakeGuardian);
 }
 async function wakeGuardian() {
@@ -329,6 +333,7 @@ function jump(n, d = {}) {
     if (v === 2) got++; else { const c = new Crystal(scene, flowers[i].x, 0, flowers[i].z + 0.75); c.flower = i; crystals.push(c); }
   });
   ui.crystals(got, TOTAL);
+  if (n >= 5) mount.restore(d.bock);
   if (n >= 5) {
     s1.restore(Math.min(n, 13)); if (n >= 14) s2.restore(n);
     const [x, z, yaw] = n >= 14 ? s2.spawn(n) : s1.spawn(n);
@@ -370,7 +375,7 @@ $('bell-close').addEventListener('click', exitBell);
 
 const fake = { cam: { x: 0, y: 0 } };
 let perfT = 0, perfN = 0, lastRaw = performance.now();
-let wasTalk = false, talkTip = false; const talkV = new THREE.Vector3(), talkEl = $('talk');
+let wasTalk = false, talkTip = false; const talkV = new THREE.Vector3(), talkEl = $('talk'), bubbleEl = $('bubble');
 let last = performance.now(), frameNo = 0;
 function frame(now) {
   requestAnimationFrame(frame); frameNo++;
@@ -398,7 +403,7 @@ function frame(now) {
     for (const f of flowers) f.update(dt);
     for (const c of crystals) c.update(dt, { pos: { x: 999, y: 0, z: 999 } }, fx);
     bird.update(dt, hero, null);
-    s1.update(dt); s2.update(dt);
+    s1.update(dt); s2.update(dt); mount.update(dt);
     cam.update(dt, hero, fake, null, world);
     fx.update(dt);
     look.render(scene, camera);
@@ -419,6 +424,8 @@ function frame(now) {
     input.pressed.clear();
   } else if (hero.frozen === 'cine' || hero.frozen === 'item' || hero.frozen === 'talk' || hero.frozen === 'blow') {
     input.pressed.clear();
+  } else if (mount.riding) {
+    mount.ride(input);        // im Sattel: lenken, springen, absteigen
   } else if (s2.aboard) {
     s2.sail(input, dt);       // auf dem Floss: lenken und ins Segel pusten
   } else if (bellMode) {
@@ -430,10 +437,11 @@ function frame(now) {
     if (input.take('tip')) showTip();
     if (input.take('bell') && hero.hasBell && hero.state === 'free' && hero.grounded) enterBell();
     if (talkable && input.take('action')) spot.act();
+    if (input.take('call')) mount.call();
   }
   G.actionIsAttack = !talkable && !ui.dialogOpen && !bellMode;
-  ui.action(ui.dialogOpen ? 'Weiter' : bellMode ? 'Läuten' : s2.aboard ? 'Pusten' : talkable ? spot.btn : 'Schlag');
-  ui.boat(s2.aboard);
+  ui.action(ui.dialogOpen ? 'Weiter' : bellMode ? 'Läuten' : mount.riding ? 'Sprung' : s2.aboard ? 'Pusten' : talkable ? spot.btn : 'Schlag');
+  ui.steer(mount.riding ? 'ride' : s2.aboard ? 'boat' : ''); ui.callButton(mount.canCall, mount.name);
   // Sprechblase über dem Glöckner: antippen geht genauso wie der Knopf unten rechts
   const canTalk = talkable && !ui.dialogOpen && !bellMode;
   if (canTalk !== wasTalk) {
@@ -443,7 +451,7 @@ function frame(now) {
   if (canTalk) {
     if (spotLabel !== spot.label) { spotLabel = spot.label; talkEl.firstElementChild.textContent = spot.label; }
     talkV.set(spot.x, spot.y, spot.z).project(camera);
-    const tx = clamp((talkV.x * 0.5 + 0.5) * window.innerWidth, 70, window.innerWidth - 70), ty = clamp((-talkV.y * 0.5 + 0.5) * window.innerHeight, 110, window.innerHeight - 60);
+    const tx = clamp((talkV.x * 0.5 + 0.5) * window.innerWidth, 70, window.innerWidth - 70), ty = clamp((-talkV.y * 0.5 + 0.5) * window.innerHeight, ui.tipT > 0 ? Math.max(110, bubbleEl.getBoundingClientRect().bottom + 58) : 110, window.innerHeight - 60);   // nie über Pfiffs Sprechblase
     talkEl.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
@@ -459,7 +467,7 @@ function frame(now) {
   guardian.update(gdt, fx, cam);
   npc.update(gdt, hero);
   for (const f of flowers) f.update(gdt);
-  s1.update(gdt); s2.update(gdt);
+  s1.update(gdt); s2.update(gdt); mount.update(gdt);
   for (const c of crystals) {
     if (c.update(gdt, hero, fx)) {
       if (c.flower !== undefined) flw[c.flower] = 2;
@@ -495,12 +503,13 @@ loaded.then(() => document.body.classList.remove('loading'));
 
 // ?st=8: gleich an einer Stelle der Geschichte anfangen (für Bilder und Tests)
 const ST = +new URLSearchParams(location.search).get('st');
-if (ST) loaded.then(() => start('flurin', { stage: ST }));
+// &bock=1: der Steinbock ist schon geweckt
+if (ST) loaded.then(() => start('flurin', { stage: ST, bock: new URLSearchParams(location.search).has('bock') ? { a: 1, n: 'Blitz' } : undefined }));
 
 
 // Für Tests
 window.__g = {
   get hero() { return hero; }, get stage() { return stage; }, get got() { return got; }, get hearts() { return hearts; }, get bellMode() { return bellMode; },
   get quality() { return quality; }, get level() { return level; }, set level(v) { level = v; applyLevel(); }, G, cam, input, ui, world, npc, dummies, thresher, critters, guardian, flowers, crystals, tasks, bird, fx,
-  look, loaded, start, setStage, s1, s2, jump, get spot() { return spot; }, get frame() { return frameNo; }, talk, enterBell, exitBell, ringBell, weckruf, toggleTarget, renderer, scene, camera
+  look, loaded, start, setStage, s1, s2, mount, jump, get spot() { return spot; }, get frame() { return frameNo; }, talk, enterBell, exitBell, ringBell, weckruf, toggleTarget, renderer, scene, camera
 };

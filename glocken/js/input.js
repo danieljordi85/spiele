@@ -89,8 +89,9 @@ export class Input {
   }
 
   bindKeys() {
-    const map = { ' ': 'action', j: 'action', Enter: 'action', Shift: 'roll', k: 'roll', f: 'target', q: 'target', b: 'bell', t: 'tip' };
+    const map = { ' ': 'action', j: 'action', Enter: 'action', Shift: 'roll', k: 'roll', f: 'target', q: 'target', b: 'bell', t: 'tip', r: 'call' };
     window.addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') return;   // im Namensfeld wird geschrieben, nicht gespielt
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (e.repeat) { if (k === ' ' || k.startsWith('Arrow')) e.preventDefault(); return; }
       this.keys.add(k);
@@ -127,7 +128,7 @@ export class Input {
       const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
       const edge = (i, name) => { if (b(i) && !this.padPrev[i]) this.pressed.add(name); };
       edge(0, 'action'); edge(2, 'action'); edge(1, 'roll'); edge(3, 'bell');
-      edge(4, 'target'); edge(6, 'target'); edge(9, 'tip');
+      edge(4, 'target'); edge(6, 'target'); edge(9, 'tip'); edge(8, 'call');
       if (b(5) || b(7)) shield = true;
       this.padPrev = pad.buttons.map((bt) => bt.pressed);
     }
