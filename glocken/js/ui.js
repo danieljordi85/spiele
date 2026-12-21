@@ -20,7 +20,7 @@ export class UI {
     $('obj-text').textContent = text;
     $('obj-tasks').innerHTML = (tasks || []).map((t) => `<li class="${t.done ? 'done' : ''}">${t.done ? '✓' : '○'} ${t.label}</li>`).join('');
   }
-  action(label) { if ($('action-label').textContent !== label) $('action-label').textContent = label; }
+  action(label) { const l = $('action-label'); if (l.textContent !== label) { l.textContent = label; l.style.fontSize = label.length > 8 ? '70%' : label.length > 7 ? '84%' : ''; } }   // lange Wörter kleiner, damit sie in den runden Knopf passen
   // auf dem Floss: der Daumen lenkt, die Kampf-Knöpfe ruhen
   // im Sattel ('ride'): der Daumen lenkt den Steinbock, Rolle wird zu Absteigen
   steer(mode) {

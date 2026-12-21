@@ -212,7 +212,7 @@ export class Hero {
       o = { once: true, fade: 0.05, speed: m.duration('Roll') * 0.78 / ROLL_T, at: m.duration('Roll') * 0.08 };
     } else if (this.state === 'hurt') { name = 'Hurt'; o = { once: true, fade: 0.05, speed: 0.9 }; }
     else if (this.frozen === 'bell') { name = 'Bell'; o = { fade: 0.2, speed: 0.6 + this.bellJig * 1.2 }; }
-    else if (this.frozen === 'blow' || this.frozen === 'raft') { name = 'Bell'; o = { fade: 0.2, speed: 0.5 }; }
+    else if (this.frozen === 'blow' || this.frozen === 'raft' || this.frozen === 'fork') { name = 'Bell'; o = { fade: 0.2, speed: 0.5 }; }
     else if (this.frozen === 'item') { name = 'Cheer'; o = { fade: 0.15 }; }
     else if (this.frozen === 'ride') { name = 'Ride'; o = { fade: 0.2 }; }
     else if (this.state === 'climb' || !this.grounded) { name = 'Air'; o = { fade: 0.1 }; }
@@ -229,12 +229,13 @@ export class Hero {
     m.play(name, o);
     m.update(dt);
     this.shieldK = damp(this.shieldK, this.shielding ? 1 : 0, 22, dt);
-    m.bell.visible = this.frozen === 'bell' || (this.frozen === 'item' && !this.showBlow);
+    m.bell.visible = this.frozen === 'bell' || (this.frozen === 'item' && !this.showBlow && !this.showFork);
+    m.fork.visible = this.frozen === 'fork' || (this.frozen === 'item' && !!this.showFork); this.hum = Math.max(0, (this.hum || 0) - dt); m.hum = this.hum;
     m.blow.visible = this.frozen === 'blow' || this.frozen === 'raft' || (this.frozen === 'item' && !!this.showBlow);
     m.aimYaw = this.yaw; this.pump = Math.max(0, (this.pump || 0) - dt * 2.6); m.pump = Math.sin(Math.min(1, this.pump) * Math.PI);
     // Stab und Schild: in der Hand beim Kämpfen und Zielen, sonst auf dem Rücken
     this.armT = (this.state === 'attack' || this.shielding || tgt) ? 1.1 : Math.max(0, (this.armT || 0) - dt);
-    const inHand = this.armT > 0 && !m.bell.visible && !m.blow.visible;
+    const inHand = this.armT > 0 && !m.bell.visible && !m.blow.visible && !m.fork.visible;
     m.staff.visible = m.shield.visible = inHand;
     m.staffBack.visible = m.shieldBack.visible = !inHand;
     m.beltBell.visible = this.hasBell && !m.bell.visible;

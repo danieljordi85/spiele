@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, TAU } from './util.js';
-import { PLAN, PLAN2, inPlay } from './plan.js';
+import { PLAN, PLAN2, PLAN3, inPlay, schluchtD, mesaOut } from './plan.js';
 import { tex, NOISE, U, SUN_DIR, heightAt, HEIGHT_GLSL, texBox, loadModel } from './look.js';
 
 export const STEP = 0.45;   // so hoch darf eine Stufe sein
@@ -116,6 +116,18 @@ export function rockGeo(seed, detail = 2) {
 }
 
 // Band entlang einer Punktfolge (für Bach und Wege in der Ferne)
+// Stufe 3: Seitenweg zum Schluchttor und die Karte der roten Erde (rot = Boden der Schlucht, grün = Fuss des Tafelbergs)
+const SIDE3 = [[-2, 84], [-14, 80.2], [-27, 78], [-33.5, 78]];
+const ROT = { x0: -200, z0: 32, w: 176, h: 68, k: 4 };
+function rotMap() {
+  const W = ROT.w * ROT.k, H = ROT.h * ROT.k, d = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = ROT.x0 + (i + 0.5) / ROT.k, z = ROT.z0 + (j + 0.5) / ROT.k, D = schluchtD(x, z), o = (j * W + i) * 4;
+    d[o] = 255 * clamp(0.6 - D / 1.6, 0, 1); d[o + 1] = 255 * clamp((mesaOut(x, z) + 3.6) / 3.2, 0, 1); d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  return t;
+}
 function ribbon(pts, w, y) {
   const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = pts.length * 10;
   const v = [], uv = [], idx = []; let len = 0, prev = null;
@@ -267,6 +279,7 @@ export class World {
 
   // Ist die Sicht zwischen zwei Punkten frei? Für die Kamera.
   blockedAt(x, y, z) {
+    if (this.blockExtra && this.blockExtra(x, y, z)) return true;
     for (const b of this.boxes) {
       if (b.off || !b.cam || b.top < y) continue;
       if (x > b.minX - 0.25 && x < b.maxX + 0.25 && z > b.minZ - 0.25 && z < b.maxZ + 0.25) return true;
@@ -372,7 +385,10 @@ export class World {
     // Stufe 2: Weg vom Seetor zum Uferhof am Spiegelsee
     line([[PLAN.roomA.x + 5, PLAN.roomA.z - 1], ...PLAN2.path, [PLAN2.court.x, PLAN2.court.z]], 3.0, '#f00');
     disc(PLAN2.court.x, PLAN2.court.z, PLAN2.court.r - 0.9, '#0f0');
+    // Stufe 3: ein Seitenweg führt von der Matte nach Westen zum Schluchttor
+    line(SIDE3, 2.6, '#f00');
     x.filter = 'none';
+    this.rotTex = rotMap();
     const splat = new THREE.CanvasTexture(cv); splat.flipY = false; splat.colorSpace = THREE.NoColorSpace; this.splat = splat;
 
     const g = new THREE.PlaneGeometry(1500, 1500, 214, 214); g.rotateX(-Math.PI / 2);
@@ -381,9 +397,9 @@ export class World {
     g.computeVertexNormals();
     const m = lam({ color: 0xffffff });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { tGrass: { value: tex('wiese.jpg', 0x62a83a) }, tPath: { value: tex('weg.jpg', 0xb07848) }, tCob: { value: tex('pflaster.jpg', 0x8f8778) }, tSplat: { value: splat }, tNoise: { value: NOISE }, uTime: U.time });
+      Object.assign(sh.uniforms, { tGrass: { value: tex('wiese.jpg', 0x62a83a) }, tPath: { value: tex('weg.jpg', 0xb07848) }, tCob: { value: tex('pflaster.jpg', 0x8f8778) }, tSplat: { value: splat }, tRot: { value: this.rotTex }, tNoise: { value: NOISE }, uTime: U.time });
       sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vWp; uniform sampler2D tGrass, tPath, tCob, tSplat, tNoise; uniform float uTime;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      sh.fragmentShader = 'varying vec3 vWp; uniform sampler2D tGrass, tPath, tCob, tSplat, tRot, tNoise; uniform float uTime;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         `vec2 wp = vWp.xz;
          float big = texture2D(tNoise, wp * 0.011).r, fine = texture2D(tNoise, wp * 0.31).r;
          vec3 gr = mix(texture2D(tGrass, wp * 0.27).rgb, texture2D(tGrass, wp * 0.061 + 0.4).rgb, 0.5);
@@ -404,6 +420,11 @@ export class World {
          float ld = length((wp - vec2(${PLAN2.lake.x.toFixed(1)}, ${PLAN2.lake.z.toFixed(1)})) / vec2(${PLAN2.lake.rx.toFixed(1)}, ${PLAN2.lake.rz.toFixed(1)})) + (fine - 0.5) * 0.035 + (big - 0.5) * 0.03;
          vec3 sand = mix(vec3(0.80, 0.72, 0.54), vec3(0.62, 0.60, 0.55), smoothstep(0.45, 0.7, texture2D(tNoise, wp * 0.21).r)) * (0.8 + 0.4 * dot(texture2D(tPath, wp * 0.17).rgb, vec3(0.4)));
          col = mix(col, sand, smoothstep(1.2, 1.09, ld) * (1.0 - smoothstep(0.35, 0.6, sp.g)));
+         // Rote Erde in der Rotschlucht und rund um ihren Tafelberg
+         vec4 rs = texture2D(tRot, vec2((wp.x - ${ROT.x0.toFixed(1)}) / ${ROT.w.toFixed(1)}, (wp.y - ${ROT.z0.toFixed(1)}) / ${ROT.h.toFixed(1)}));
+         rs *= step(${ROT.x0.toFixed(1)}, wp.x) * step(wp.x, ${(ROT.x0 + ROT.w).toFixed(1)}) * step(${ROT.z0.toFixed(1)}, wp.y) * step(wp.y, ${(ROT.z0 + ROT.h).toFixed(1)});
+         vec3 red = mix(vec3(0.62, 0.31, 0.18), vec3(0.76, 0.45, 0.27), smoothstep(0.25, 0.75, texture2D(tNoise, wp * 0.13).r * 0.6 + n3 * 0.4)) * (0.72 + 0.56 * dot(texture2D(tPath, wp * 0.19).rgb, vec3(0.4)));
+         col = mix(col, red, smoothstep(0.25, 0.6, max(rs.r, rs.g) + e * 0.7));
          float cs = smoothstep(0.46, 0.66, texture2D(tNoise, wp * 0.0035 + vec2(uTime * 0.004, 0.0)).r);
          col *= mix(1.0, 0.74, cs);
          diffuseColor.rgb *= col;`);
@@ -824,6 +845,7 @@ export class World {
     for (const n of ['roomA', 'roomB', 'roomC']) { x.beginPath(); x.arc(px(PLAN[n].x), px(PLAN[n].z), (PLAN[n].r - 0.6) * k, 0, TAU); x.fill(); }
     x.lineWidth = 2.6 * k; x.beginPath(); [[PLAN.roomA.x + 5, PLAN.roomA.z - 1], ...PLAN2.path, [PLAN2.court.x, PLAN2.court.z]].forEach(([a, b], i) => (i ? x.lineTo(px(a), px(b)) : x.moveTo(px(a), px(b)))); x.stroke();
     x.beginPath(); x.arc(px(PLAN2.court.x), px(PLAN2.court.z), (PLAN2.court.r - 0.6) * k, 0, TAU); x.fill();
+    x.lineWidth = 2.2 * k; x.beginPath(); SIDE3.forEach(([a, b], i) => (i ? x.lineTo(px(a), px(b)) : x.moveTo(px(a), px(b)))); x.stroke();
     for (const b of this.boxes) if (b.cam) x.fillRect(px(b.minX - 0.15), px(b.minZ - 0.15), (b.maxX - b.minX + 0.3) * k, (b.maxZ - b.minZ + 0.3) * k);
     for (const c of this.circles) { x.beginPath(); x.arc(px(c.x), px(c.z), Math.max(1.2, (c.r + 0.1) * k), 0, TAU); x.fill(); }
     x.filter = 'none';
@@ -848,8 +870,8 @@ export class World {
     g.instanceCount = N;
     const m = lam({ color: 0xffffff, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uTime: U.time, uCenter: U.center, tMask: { value: mask }, tNoise: { value: NOISE } });
-      sh.vertexShader = `attribute vec4 aOff; uniform float uTime; uniform vec3 uCenter; uniform sampler2D tMask, tNoise; varying vec3 vGc;
+      Object.assign(sh.uniforms, { uTime: U.time, uCenter: U.center, tMask: { value: mask }, tRot: { value: this.rotTex }, tNoise: { value: NOISE } });
+      sh.vertexShader = `attribute vec4 aOff; uniform float uTime; uniform vec3 uCenter; uniform sampler2D tMask, tRot, tNoise; varying vec3 vGc;
         ${HEIGHT_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>',
         `vec2 cell = mod(aOff.xy - uCenter.xz, ${SIZE.toFixed(1)}) - ${(SIZE / 2).toFixed(1)};
          vec2 wxz = uCenter.xz + cell;
@@ -858,6 +880,8 @@ export class World {
          float inside = step(abs(wxz.x), 64.0) * step(-64.0, wxz.y) * step(wxz.y, 224.0);
          float keep = 1.0 - step(0.3, texture2D(tMask, muv).r * inside);
          keep *= step(1.22, length((wxz - vec2(${PLAN2.lake.x.toFixed(1)}, ${PLAN2.lake.z.toFixed(1)})) / vec2(${PLAN2.lake.rx.toFixed(1)}, ${PLAN2.lake.rz.toFixed(1)})));
+         vec4 rs = texture2D(tRot, vec2((wxz.x - ${ROT.x0.toFixed(1)}) / ${ROT.w.toFixed(1)}, (wxz.y - ${ROT.z0.toFixed(1)}) / ${ROT.h.toFixed(1)}));
+         keep *= 1.0 - step(0.22, max(rs.r, rs.g)) * step(${ROT.x0.toFixed(1)}, wxz.x) * step(wxz.x, ${(ROT.x0 + ROT.w).toFixed(1)}) * step(${ROT.z0.toFixed(1)}, wxz.y) * step(wxz.y, ${(ROT.z0 + ROT.h).toFixed(1)});
          float big = texture2D(tNoise, wxz * 0.011).r, mid = texture2D(tNoise, wxz * 0.07).r;
          float fo = smoothstep(116.0, 126.0, wxz.y + (big - 0.5) * 9.0) * (1.0 - smoothstep(44.0, 56.0, wxz.x));
          float hgt = (0.55 + aOff.z * 0.75) * (0.6 + mid * 0.9) * fade * keep * (1.0 - 0.6 * fo * step(0.35, aOff.w));

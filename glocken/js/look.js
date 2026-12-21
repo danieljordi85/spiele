@@ -73,7 +73,7 @@ export const NOISE = noiseTex();
 // Geländehöhe: im Dorf und auf der Weiten Matte flach, rundherum sanfte Hügel. Gleiche Formel in JS und im Shader.
 const sdBox = (x, z, cx, cz, hx, hz) => { const dx = Math.abs(x - cx) - hx, dz = Math.abs(z - cz) - hz; return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0); };
 export function heightAt(x, z) {
-  const d = Math.min(sdBox(x, z, 0, -1, 34, 35), sdBox(x, z, 45, 130, 105, 100));
+  const d = Math.min(sdBox(x, z, 0, -1, 34, 35), sdBox(x, z, 45, 130, 105, 100), sdBox(x, z, -117, 63, 74, 31));   // Dorf, Matte bis See, Rotschlucht
   if (d <= 0) return 0;
   const k = Math.min(1, d / 70), m = k * k * (3 - 2 * k);
   return m * m * (26 + 14 * Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 + 0.4) + 9 * Math.sin(x * 0.047 - z * 0.039) + 4 * Math.sin(x * 0.11 + z * 0.09)) + m * d * 0.1;
@@ -81,7 +81,7 @@ export function heightAt(x, z) {
 export const HEIGHT_GLSL = `
 float sdBoxH(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
 float heightAt(vec2 p){
-  float d = min(sdBoxH(p, vec2(0.0, -1.0), vec2(34.0, 35.0)), sdBoxH(p, vec2(45.0, 130.0), vec2(105.0, 100.0)));
+  float d = min(min(sdBoxH(p, vec2(0.0, -1.0), vec2(34.0, 35.0)), sdBoxH(p, vec2(45.0, 130.0), vec2(105.0, 100.0))), sdBoxH(p, vec2(-117.0, 63.0), vec2(74.0, 31.0)));
   if (d <= 0.0) return 0.0;
   float m = smoothstep(0.0, 70.0, d);
   return m * m * (26.0 + 14.0 * sin(p.x * 0.021 + 1.3) * sin(p.y * 0.017 + 0.4) + 9.0 * sin(p.x * 0.047 - p.y * 0.039) + 4.0 * sin(p.x * 0.11 + p.y * 0.09)) + m * d * 0.1;

@@ -1,7 +1,7 @@
 // Stufe 1 "Der verstummte Wald": die Weite Matte, der Flüsterwald, die Mooshalle, Brummbart der Moosriese und die Waldglocke.
 // buildWald() stellt hin, was fest steht (Bäume, Felsen, Säulen). Stage1 ist alles, was sich bewegt und die Geschichte erzählt.
 import * as THREE from '../vendor/three.module.min.js';
-import { PLAN, pathDist, inSee } from './plan.js';
+import { PLAN, pathDist, inSee, inSchlucht } from './plan.js';
 import { prop, worldMats as M, World } from './world.js';
 import { tex, texBox, NOISE } from './look.js';
 import { rng, clamp, damp, dampAng, smooth, easeOut, lerp, TAU } from './util.js';
@@ -30,6 +30,8 @@ const onBridge = (x, z) => Math.abs(x - P.bridge.x) < P.bridge.w / 2 + 0.25 && z
 // Hält den Helden im Spielgebiet: auf der Matte, am Bach, auf dem Waldweg und in den Höfen der Mooshalle.
 export function limit(pos, r) {
   if (pos.z <= 49.6) return;
+  // Stufe 3 (Rotschlucht, Felshof, Felshalle) kümmert sich selbst um alles westlich der Matte
+  if (limit.west && limit.west(pos, r)) return;
   // Wald und Halle: nah am Weg oder in einem Hof
   let ok = false, fix = null;
   for (let i = 6; i < P.path.length - 1; i++) {
@@ -94,8 +96,8 @@ export function buildWald(w) {
   const put = (made, list) => { let z0 = 1e9, z1 = -1e9; for (const q of list) { z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } zones.push({ made, z0, z1 }); };
   const place0 = w.place, far0 = w.farTrees;
   // Am Seeweg, im Uferhof und im Spiegelsee (Stufe 2) steht nichts von hier
-  const place = (models, list, o) => { list = list.filter((q) => !inSee(q[0], q[1], models[0].startsWith('Rock') ? -1.3 : models[0].includes('Tree') || models[0].startsWith('Pine') ? 1.5 : 0)); if (list.length) put(place0(models, list, o), list); };
-  const farTrees = (list) => { list = list.filter((q) => !inSee(q[0], q[1], 2)); if (list.length) put(far0(list), list); };
+  const place = (models, list, o) => { list = list.filter((q) => !inSee(q[0], q[1], models[0].startsWith('Rock') ? -1.3 : models[0].includes('Tree') || models[0].startsWith('Pine') ? 1.5 : 0) && !inSchlucht(q[0], q[1], 3)); if (list.length) put(place0(models, list, o), list); };
+  const farTrees = (list) => { list = list.filter((q) => !inSee(q[0], q[1], 2) && !inSchlucht(q[0], q[1], 4)); if (list.length) put(far0(list), list); };
   const streamD = (x, z) => segNear(STREAM, x, z).d;
   const tooClose = (list, x, z, d) => list.some((q) => Math.hypot(q[0] - x, q[1] - z) < d);
 
@@ -745,10 +747,10 @@ export class Stage1 {
     if (this.awake !== this.awakeTo) { this.awake = Math.min(this.awakeTo, this.awake + dt / 5); setAwake(this.awake); this.bellGold(smooth(this.awake)); }
     const want = smooth(clamp((hp.z - 108) / 16, 0, 1)) * (1 - smooth(this.awake));
     this.mood = Math.abs(want - this.mood) < 0.002 ? want : damp(this.mood, want, 2.5, dt);
-    this.applyMood(Math.max(this.mood, this.mood2 || 0));
+    this.applyMood(Math.max(this.mood, this.mood2 || 0, this.mood3 || 0));
     // nur zeichnen, was in Sichtweite liegt (im Nebel der Stille sieht man ohnehin nicht weit)
     const ahead = A.lite ? 48 : lerp(125, 78, this.mood), behind = A.lite ? 48 : 125;   // im Test-Modus noch sparsamer
-    for (const zn of A.world.zones) { const on = hp.z > zn.z0 - ahead && hp.z < zn.z1 + behind && (zn.x0 === undefined || hp.x > zn.x0 - 75); if (zn.on !== on) { zn.on = on; for (const m of zn.made) m.visible = on; } }
+    for (const zn of A.world.zones) { const on = hp.z > zn.z0 - ahead && hp.z < zn.z1 + behind && (zn.x0 === undefined || hp.x > zn.x0 - 75) && (zn.x1 === undefined || hp.x < zn.x1 + 75); if (zn.on !== on) { zn.on = on; for (const m of zn.made) m.visible = on; } }
     for (const f of this.fog) {
       const u = f.userData; f.position.x = u.x + Math.sin(this.time * 0.11 + u.p) * 3; f.position.z = u.z + Math.cos(this.time * 0.09 + u.p * 1.3) * 1.5;
       f.material.opacity = u.a * (1 - smooth(this.awake)) * clamp((hp.z - 96) / 14, 0, 1); f.visible = f.material.opacity > 0.004;

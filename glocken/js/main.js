@@ -15,6 +15,7 @@ import { angDiff, clamp } from './util.js';
 import { Stage1 } from './stage1.js';
 import { Stage2 } from './stage2.js';
 import { loadMount, Mount } from './mount.js';
+import { loadStier, Stage3 } from './stage3.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -60,7 +61,7 @@ function applyLevel() {
 window.addEventListener('resize', resize);
 resize();
 
-await Promise.all([loadChars(), loadNature(), loadCritters(), loadMount()]);
+await Promise.all([loadChars(), loadNature(), loadCritters(), loadMount(), loadStier()]);
 world = new World(scene);
 applyLevel(); resize();
 const fx = new Fx(scene, camera, renderer);
@@ -130,7 +131,7 @@ function struck(from, reach) {
 const api = {
   scene, world, fx, ui, cam, bird, G, critters, targets, crystals, after, wait, struck, lite: LITE,
   get hero() { return hero; }, get stage() { return stage; },
-  setStage: (n) => setStage(n), save: () => save(), refresh: () => refreshObjective(), exitBell: () => exitBell(), done: () => finishStage(1), done2: () => finishStage(2)
+  setStage: (n) => setStage(n), save: () => save(), refresh: () => refreshObjective(), exitBell: () => exitBell(), done: () => finishStage(1), done2: () => finishStage(2), done3: () => finishStage(3)
 };
 const s1 = new Stage1(api);
 // Stufe 2: Seetor, Spiegelsee, Seehalle
@@ -139,9 +140,13 @@ const s2 = new Stage2(api);
 // Der Steinbock zum Reiten und der Bocksfels auf der Weiten Matte (seine drei Bergkristalle kommen hinten an die Liste)
 const mount = new Mount(api);
 if (mount.on) TOTAL += 3;
-const story = () => (stage >= 13 ? s2 : s1);
+// Stufe 3: Rotschlucht, Felshof, Felshalle (ihre vier Bergkristalle kommen ganz hinten an die Liste)
+api.mount = mount;
+const s3 = new Stage3(api);
+if (s3.on) TOTAL += 4;
+const story = () => (stage >= 21 ? s3 : stage >= 13 ? s2 : s1);
 // Alles, wo der grosse Knopf etwas anderes macht als schlagen: reden, öffnen, anzünden
-const spots = [{ x: npc.x, z: npc.z, y: 2.08, r: 3.1, label: '💬 Reden', btn: 'Reden', ok: () => true, act: () => talk(), tip: 'Tipp auf die Sprechblase beim Glöckner oder unten rechts auf Reden.' }, ...s1.spots, ...s2.spots, ...mount.spots];
+const spots = [{ x: npc.x, z: npc.z, y: 2.08, r: 3.1, label: '💬 Reden', btn: 'Reden', ok: () => true, act: () => talk(), tip: 'Tipp auf die Sprechblase beim Glöckner oder unten rechts auf Reden.' }, ...s1.spots, ...s2.spots, ...s3.spots, ...mount.spots];
 let spot = null, spotLabel = '';
 
 // Spielstand: wird bei jedem Schritt der Geschichte gemerkt, damit man später weiterspielen kann
@@ -282,7 +287,7 @@ function weckruf() {
       after(0.9, () => { const c = new Crystal(scene, f.x, 0, f.z + 0.75); c.flower = i; crystals.push(c); fx.burst('sparkle', f.x, 0.6, f.z, 12); });
     }
   });
-  s1.weckruf(P.x, P.z); s2.weckruf(P.x, P.z); mount.weckruf(P.x, P.z);
+  s1.weckruf(P.x, P.z); s2.weckruf(P.x, P.z); s3.weckruf(P.x, P.z); mount.weckruf(P.x, P.z);
   if (guardian.state === 'sleep' && Math.hypot(guardian.x - P.x, guardian.z - P.z) < 12) after(0.5, wakeGuardian);
 }
 async function wakeGuardian() {
@@ -311,7 +316,8 @@ async function finish() {
 }
 const ENDS = {
   1: ['Der Flüsterwald ist erwacht!', 'Du hast Brummbart beruhigt und die erste der vier stummen Glocken geweckt. Die Vögel singen wieder.', '<b>Das war Stufe 1.</b> Weiter geht es zum Spiegelsee. Der Weg beginnt am Seetor, vorn im ersten Hof der Mooshalle.', 'Weiter zum Spiegelsee'],
-  2: ['Der Spiegelsee ist erwacht!', 'Du hast Zwack beruhigt und die zweite der vier stummen Glocken geweckt. Die Wellen tanzen wieder.', '<b>Das war Stufe 2.</b> Als Nächstes geht es in die Rotschlucht. Sag Claude, was dir gefallen hat und was noch besser werden soll.', 'Weiter herumfahren']
+  2: ['Der Spiegelsee ist erwacht!', 'Du hast Zwack beruhigt und die zweite der vier stummen Glocken geweckt. Die Wellen tanzen wieder.', '<b>Das war Stufe 2.</b> Als Nächstes geht es in die Rotschlucht. Sag Claude, was dir gefallen hat und was noch besser werden soll.', 'Weiter herumfahren'],
+  3: ['Die Rotschlucht ist erwacht!', 'Du hast Polter beruhigt und die dritte der vier stummen Glocken geweckt. Das Echo ist zurück.', '<b>Das war Stufe 3.</b> Die letzte stumme Glocke hängt hoch oben am Firnhorn. Sag Claude, was dir gefallen hat und was noch besser werden soll.', 'Weiter herumreiten']
 };
 function finishStage(n) {
   const [h, a, b, btn] = ENDS[n];
@@ -323,7 +329,8 @@ function finishStage(n) {
 function jump(n, d = {}) {
   if (n === 11) n = 10;                                   // mitten im Kampf: noch einmal vor der Glockenhalle anfangen
   if (n === 18) n = 17;                                   // mitten im Kampf mit Zwack: noch einmal bei den Windrädern anfangen
-  if (n > 20) n = 20;
+  if (n > 27) n = 27;
+  if (n > 20 && !s3.on) n = 20;
   if (n >= 3) { hero.hasBell = true; ui.bellButton(true); }
   if (n >= 4) guardian.skip();
   (d.taken || []).forEach((i) => { const c = crystals[i]; if (c && !c.taken) { c.taken = true; c.m.visible = false; got++; } });
@@ -335,9 +342,9 @@ function jump(n, d = {}) {
   ui.crystals(got, TOTAL);
   if (n >= 5) mount.restore(d.bock);
   if (n >= 5) {
-    s1.restore(Math.min(n, 13)); if (n >= 14) s2.restore(n);
-    const [x, z, yaw] = n >= 14 ? s2.spawn(n) : s1.spawn(n);
-    hero.pos.set(x, n >= 17 ? 0.4 : 0, z); hero.yaw = yaw; cam.yaw = yaw; cam.focus.set(x, 1.2, z); bird.pos.set(x + 1, 2, z - 1);
+    s1.restore(Math.min(n, 13)); if (n >= 14) s2.restore(n); if (n >= 21) s3.restore(n);
+    const [x, z, yaw] = n >= 21 ? s3.spawn(n) : n >= 14 ? s2.spawn(n) : s1.spawn(n);
+    hero.pos.set(x, n >= 17 && n <= 20 ? 0.4 : 0, z); hero.yaw = yaw; cam.yaw = yaw; cam.focus.set(x, 1.2, z); bird.pos.set(x + 1, 2, z - 1);
   }
   setStage(n);
 }
@@ -350,7 +357,7 @@ function start(variant, resume) {
   cam.cine = null; cam.yaw = 0; cam.pitch = 0.34; cam.distCur = 5.8;
   cam.focus.set(hero.pos.x, 1.2, hero.pos.z);
   bird.pos.set(hero.pos.x + 3, 4, hero.pos.z - 2);
-  if (resume) { jump(resume.stage, resume); ui.title(resume.stage >= 17 ? 'Die Seehalle' : resume.stage >= 14 ? 'Der Spiegelsee' : resume.stage >= 10 ? 'Die Glockenhalle' : resume.stage >= 8 ? 'Die Mooshalle' : resume.stage >= 6 ? 'Der Flüsterwald' : resume.stage >= 5 ? 'Die Weite Matte' : 'Glockenau'); after(2.6, () => showTip()); return; }
+  if (resume) { jump(resume.stage, resume); ui.title(resume.stage >= 26 ? 'Die Felshalle' : resume.stage >= 23 ? 'Der Felshof' : resume.stage >= 22 ? 'Die Rotschlucht' : resume.stage >= 21 ? 'Die Weite Matte' : resume.stage >= 17 ? 'Die Seehalle' : resume.stage >= 14 ? 'Der Spiegelsee' : resume.stage >= 10 ? 'Die Glockenhalle' : resume.stage >= 8 ? 'Die Mooshalle' : resume.stage >= 6 ? 'Der Flüsterwald' : resume.stage >= 5 ? 'Die Weite Matte' : 'Glockenau'); after(2.6, () => showTip()); return; }
   setStage(0);
   ui.title('Glockenau');
   const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -403,7 +410,7 @@ function frame(now) {
     for (const f of flowers) f.update(dt);
     for (const c of crystals) c.update(dt, { pos: { x: 999, y: 0, z: 999 } }, fx);
     bird.update(dt, hero, null);
-    s1.update(dt); s2.update(dt); mount.update(dt);
+    s1.update(dt); s2.update(dt); mount.update(dt); s3.update(dt);
     cam.update(dt, hero, fake, null, world);
     fx.update(dt);
     look.render(scene, camera);
@@ -422,7 +429,7 @@ function frame(now) {
   if (ui.dialogOpen) {
     if (input.take('action')) ui.advance();
     input.pressed.clear();
-  } else if (hero.frozen === 'cine' || hero.frozen === 'item' || hero.frozen === 'talk' || hero.frozen === 'blow') {
+  } else if (hero.frozen === 'cine' || hero.frozen === 'item' || hero.frozen === 'talk' || hero.frozen === 'blow' || hero.frozen === 'fork') {
     input.pressed.clear();
   } else if (mount.riding) {
     mount.ride(input);        // im Sattel: lenken, springen, absteigen
@@ -467,7 +474,7 @@ function frame(now) {
   guardian.update(gdt, fx, cam);
   npc.update(gdt, hero);
   for (const f of flowers) f.update(gdt);
-  s1.update(gdt); s2.update(gdt); mount.update(gdt);
+  s1.update(gdt); s2.update(gdt); mount.update(gdt); s3.update(gdt);
   for (const c of crystals) {
     if (c.update(gdt, hero, fx)) {
       if (c.flower !== undefined) flw[c.flower] = 2;
@@ -511,5 +518,5 @@ if (ST) loaded.then(() => start('flurin', { stage: ST, bock: new URLSearchParams
 window.__g = {
   get hero() { return hero; }, get stage() { return stage; }, get got() { return got; }, get hearts() { return hearts; }, get bellMode() { return bellMode; },
   get quality() { return quality; }, get level() { return level; }, set level(v) { level = v; applyLevel(); }, G, cam, input, ui, world, npc, dummies, thresher, critters, guardian, flowers, crystals, tasks, bird, fx,
-  look, loaded, start, setStage, s1, s2, mount, jump, get spot() { return spot; }, get frame() { return frameNo; }, talk, enterBell, exitBell, ringBell, weckruf, toggleTarget, renderer, scene, camera
+  look, loaded, start, setStage, s1, s2, s3, mount, jump, get spot() { return spot; }, get frame() { return frameNo; }, talk, enterBell, exitBell, ringBell, weckruf, toggleTarget, renderer, scene, camera
 };

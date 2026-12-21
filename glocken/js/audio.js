@@ -154,6 +154,13 @@ export const audio = {
     for (const [r, v, d] of parts) tone(f * r, t, d, { vol: v * 0.55 * vol, attack: 0.004 });
     noise(t, 0.03, { vol: 0.08 * vol, type: 'highpass', f0: 3000 });
   },
+  // Klangstein: ein Ton wie eine kleine Glocke, in der Höhe n (Halbtöne)
+  chime(n = 74, vol = 1) {
+    if (!ctx) return; const t = ctx.currentTime + 0.01, f = midi(n);
+    for (const [r, v, d] of [[1, 0.42, 1.6], [2, 0.2, 1.0], [2.76, 0.12, 0.7], [0.5, 0.14, 1.8], [5.4, 0.05, 0.3]]) tone(f * r, t, d, { vol: v * 0.5 * vol, attack: 0.004 });
+    noise(t, 0.03, { vol: 0.06 * vol, type: 'highpass', f0: 2600 });
+  },
+  crumble() { if (!ctx) return; const t = ctx.currentTime; noise(t, 0.9, { vol: 0.34, f0: 240, f1: 90 }); for (let i = 0; i < 5; i++) noise(t + 0.08 + i * 0.11, 0.12, { vol: 0.16, type: 'bandpass', f0: 500 + Math.random() * 500, q: 2 }); tone(70, t, 0.5, { vol: 0.3, to: 36 }); },
   success() {
     if (!ctx) return; const t = ctx.currentTime;
     [74, 78, 81, 86, 90].forEach((n, i) => tone(midi(n), t + i * 0.09, 0.5, { vol: 0.1, type: 'triangle' }));

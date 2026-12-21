@@ -229,7 +229,7 @@ export class Mount {
   get canCall() {
     if (!this.on || this.state !== 'idle') return false;
     const h = this.A.hero.pos;
-    return !this.A.hero.frozen && h.z > ZONE.z0 - 0.6 && h.z < ZONE.z1 && Math.hypot(h.x - this.pos.x, h.z - this.pos.z) > 6;
+    return !this.A.hero.frozen && h.z > ZONE.z0 - 0.6 && h.z < ZONE.z1 && Math.hypot(h.x - this.pos.x, h.z - this.pos.z) > 6 && !(this.block && this.block());
   }
   saveData() { return this.awake || this.named ? { a: 1, n: this.name } : null; }
   // Beim Weiterspielen: ein geweckter Bock wartet unten am Fels
@@ -273,7 +273,7 @@ export class Mount {
   mountUp() {
     const A = this.A, hero = A.hero;
     if (this.state !== 'idle') return;
-    this.state = 'ride'; this.riding = true; this.col.off = true; this.v = 0; this.wish = null;
+    this.state = 'ride'; this.riding = true; this.col.off = true; this.v = 0; this.wish = null; this.aside = null;
     hero.frozen = 'ride'; hero.state = 'free'; hero.vel.set(0, 0, 0); A.G.lock = null; A.ui.lock(false);
     A.cam.ride = true; audio.jump();
     A.fx.burst('dust', this.pos.x, this.pos.y, this.pos.z, 4);
@@ -300,7 +300,7 @@ export class Mount {
   // Rufen: der Bock kommt angaloppiert
   call() {
     if (!this.canCall) return;
-    this.state = 'come'; this.col.off = true; this.stuck = 0; this.comeT = 0;
+    this.state = 'come'; this.col.off = true; this.stuck = 0; this.comeT = 0; this.aside = null;
     audio.lock(); this.A.ui.toast(`🐐 ${this.name}, komm!`);
   }
   jump() {
@@ -309,6 +309,8 @@ export class Mount {
     this.b.play('Jump', { once: true, restart: true }); audio.jump();
     this.A.fx.burst('dust', this.pos.x, this.pos.y, this.pos.z, 5);
   }
+  // Kopfstoss: damit bricht er im Galopp die Bröckelfelsen der Rotschlucht
+  butt() { this.buttT = 0.55; this.v = Math.min(this.v, 5.5); this.b.play('Butt', { once: true, restart: true, fade: 0.05, speed: 1.6 }); }
   tip() {
     return `Du reitest auf ${this.name}. Der Daumen lenkt, ganz nach vorn ist Galopp. Mit Sprung kommt ihr auf den Bocksfels. Mit Absteigen gehst du wieder zu Fuss.`;
   }
@@ -365,7 +367,7 @@ export class Mount {
       const ox = P.x, oz = P.z, step = this.v * dt;
       P.x += Math.sin(this.yaw) * step; P.z += Math.cos(this.yaw) * step;
       w.collide(P, RM);
-      if (P.z < ZONE.z0) { P.z = ZONE.z0; this.edge('Ins Dorf kommt ' + this.name + ' nicht mit. Tipp auf Absteigen.'); }
+      if (P.z < ZONE.z0 && P.x > -31.5) { P.z = ZONE.z0; this.edge('Ins Dorf kommt ' + this.name + ' nicht mit. Tipp auf Absteigen.'); }
       if (P.z > ZONE.z1) { P.z = ZONE.z1; this.edge('Hier wird der Wald zu dicht für ' + this.name + '. Tipp auf Absteigen.'); }
       const moved = Math.hypot(P.x - ox, P.z - oz);
       if (step > 0.001 && moved < step * 0.55) { this.v = Math.max(moved / dt, this.v - 40 * dt); if (this.state === 'come') this.stuck += dt; } else this.stuck = Math.max(0, this.stuck - dt * 0.5);
@@ -382,7 +384,8 @@ export class Mount {
         }
       }
       // Gangart und Hufschlag
-      if (this.grounded) {
+      this.buttT = Math.max(0, (this.buttT || 0) - dt);
+      if (this.grounded && this.buttT <= 0) {
         if (this.v < 0.35) b.play('Idle', { fade: 0.25 });
         else if (this.v < 6.2) b.play('Walk', { speed: clamp(this.v / WALK, 0.6, 1.9) });
         else b.play('Gallop', { speed: clamp(this.v / GALLOP, 0.75, 1.15) });
@@ -393,8 +396,15 @@ export class Mount {
     } else if (this.state === 'idle') {
       // steht, schaut manchmal zum Helden und zupft Gras
       const dx = hero.pos.x - P.x, dz = hero.pos.z - P.z, d = Math.hypot(dx, dz);
-      if (d < 7 && d > 1.2) this.yaw = dampAng(this.yaw, Math.atan2(dx, dz), 1.6, dt);
-      b.play(d > 7 && Math.floor(this.time / 6) % 2 ? 'Eat' : 'Idle', { fade: 0.4 });
+      if (this.aside) {
+        // er steht im Weg (vor dem Echotor): ein paar Schritte zur Seite
+        const ax = this.aside.x - P.x, az = this.aside.z - P.z, ad = Math.hypot(ax, az);
+        if (ad < 0.08) this.aside = null;
+        else { const st = Math.min(ad, 2.4 * dt); P.x += ax / ad * st; P.z += az / ad * st; this.yaw = dampAng(this.yaw, Math.atan2(ax, az), 9, dt); b.play('Walk', { speed: 0.8, fade: 0.2 }); }
+      } else {
+        if (d < 7 && d > 1.2) this.yaw = dampAng(this.yaw, Math.atan2(dx, dz), 1.6, dt);
+        b.play(d > 7 && Math.floor(this.time / 6) % 2 ? 'Eat' : 'Idle', { fade: 0.4 });
+      }
       this.pitch = damp(this.pitch, 0, 8, dt);
       this.col.x = P.x; this.col.z = P.z; if (this.col.off && d > 1.1) this.col.off = false;
     } else if (this.state === 'sleep') {

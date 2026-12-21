@@ -49,8 +49,48 @@ export function inSee(x, z, pad = 0) {
   }
   return false;
 }
+// Lageplan für Stufe 3 "Die Rotschlucht": ein roter Tafelberg westlich der Weiten Matte, mitten hindurch eine gewundene Schlucht.
+// Hinten liegen der Felshof (Truhe, Klangsteine, Echotor) und die Felshalle mit Polter und der Schluchtglocke.
+export const PLAN3 = {
+  way: [[-27, 78], [-34, 78], [-46, 80.5], [-57, 75], [-63, 63], [-75, 56.5], [-89, 60], [-97, 71], [-109, 77], [-122, 73], [-131, 64.5]],   // Mitte der Schlucht, von der Matte bis zum Felshof
+  width: 4.6,                                   // so weit darf man links und rechts von der Mitte laufen
+  mouth: -33,                                   // hier beginnt der Fels (x)
+  blocks: [[-36.6, 78.2, 0.05], [-60, 69, 1.1], [-128.2, 67.1, 0.75]],   // Bröckelfelsen quer über die Schlucht: x, z, Richtung der Schlucht
+  bars: [                                       // Felsriegel quer durch die Schlucht: nur der Steinbock kommt mit einem Sprung hinauf
+    { x0: -86, x1: -80, z0: 49, z1: 69, y0: 0, top: 1.9 },
+    { x0: -114, x1: -110, z0: 66, z1: 87, y0: 0, top: 1.9 }, { x0: -118, x1: -114, z0: 66, z1: 87, y0: 0, top: 3.7 }, { x0: -122, x1: -118, z0: 64, z1: 86, y0: 0, top: 1.9 }],
+  court: { x: -140, z: 60, r: 9.5 },            // Felshof
+  chest: { x: -137.2, z: 67.2 },
+  stones: [[-133.6, 54.6], [-140.6, 51.6], [-146.4, 55.4]],        // drei Klangsteine im Felshof: klein, mittel, gross
+  gate: { x: -150.6, z: 60 },                   // Echotor zwischen Felshof und Felshalle
+  neck: [[-148.5, 60], [-153, 60]], neckW: 1.9,
+  hall: { x: -165, z: 60, r: 13 },              // Felshalle
+  pillars: [[-159.2, 65.8], [-170.8, 65.8], [-170.8, 54.2], [-159.2, 54.2]],   // vier Klangsäulen in der Felshalle
+  boss: { x: -166, z: 60 },
+  bell: { x: -175.4, z: 60 },
+  gems: [[-83, 1.9, 54.6], [-116, 3.7, 76.5], [-97.5, 0, 66.2], [-143.5, 0, 67.5]]
+};
+const P3 = PLAN3;
+const segD = (pts, x, z) => {
+  let best = 1e9;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const vx = pts[i + 1][0] - pts[i][0], vz = pts[i + 1][1] - pts[i][1], t = Math.max(0, Math.min(1, ((x - pts[i][0]) * vx + (z - pts[i][1]) * vz) / (vx * vx + vz * vz)));
+    best = Math.min(best, Math.hypot(x - pts[i][0] - vx * t, z - pts[i][1] - vz * t));
+  }
+  return best;
+};
+// Abstand zum Boden der Schlucht: kleiner als 0 = man steht auf dem Boden (Schlucht, Felshof, Echotor oder Felshalle), grösser = so tief im Fels
+export const schluchtD = (x, z) => Math.min(segD(P3.way, x, z) - P3.width, Math.hypot(x - P3.court.x, z - P3.court.z) - P3.court.r, segD(P3.neck, x, z) - P3.neckW, Math.hypot(x - P3.hall.x, z - P3.hall.z) - P3.hall.r);
+// Der Umriss des Tafelbergs: im Osten die Weite Matte, im Norden der Bach, im Süden und Westen die Hügel.
+// mesaOut > 0 = im Tafelberg (so viele Meter vom Rand entfernt), < 0 = draussen
+export const schluchtNorth = (x) => (x > -110 ? 93 : 93 - (-110 - x) * 0.24);
+const SOUTH = [[-31.5, 62], [-45, 60], [-62, 47], [-90, 41], [-130, 41], [-150, 39.5], [-192, 39.5]];
+export const schluchtSouth = (x) => { for (let i = 0; i < SOUTH.length - 1; i++) if (x <= SOUTH[i][0] && x >= SOUTH[i + 1][0]) return SOUTH[i][1] + (SOUTH[i + 1][1] - SOUTH[i][1]) * (SOUTH[i][0] - x) / (SOUTH[i][0] - SOUTH[i + 1][0]); return x > SOUTH[0][0] ? SOUTH[0][1] : SOUTH[SOUTH.length - 1][1]; };
+export const mesaOut = (x, z) => Math.min(P3.mouth - x, schluchtNorth(x) - z, z - schluchtSouth(x), x + 188);
+// Gehört der Punkt zum Tafelberg der Rotschlucht (Boden oder Fels)? Dort stehen keine Bäume und kein Gras.
+export const inSchlucht = (x, z, pad = 0) => mesaOut(x, z) > -2.5 - pad;
 // Liegt der Punkt im Spielgebiet? Dort setzt die Welt keine zufälligen Bäume und Felsen hin.
-export const inPlay = (x, z) => (x > -52 && x < 46 && z > 49 && z < 214) || lakeD(x, z) < 1.25;
+export const inPlay = (x, z) => (x > -52 && x < 46 && z > 49 && z < 214) || lakeD(x, z) < 1.25 || inSchlucht(x, z, 10);
 // Abstand zum Weg (für freie Schneisen)
 export function pathDist(x, z) {
   let best = 1e9; const p = PLAN.path;

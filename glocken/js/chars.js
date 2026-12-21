@@ -61,6 +61,20 @@ function staff() {
   return g;
 }
 
+// Die Stimmgabel aus der Rotschlucht: ein Griff, zwei lange Zinken aus hellem Metall. Die Zinken zeigen nach oben.
+export function fork() {
+  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xd9e4ea, metalness: 0.75, roughness: 0.25, emissive: 0x2a3a44 }), grip = new THREE.MeshLambertMaterial({ color: 0x8c4a2e });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.022, 0.026, 0.2, 8), grip, 0, 0, 0);
+  add(new THREE.SphereGeometry(0.034, 8, 6), steel, 0, -0.11, 0);
+  add(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 6), steel, 0, 0.14, 0);
+  add(new THREE.TorusGeometry(0.05, 0.016, 6, 12, Math.PI), steel, 0, 0.24, 0).rotation.z = Math.PI;
+  const tines = [-1, 1].map((s) => add(new THREE.CylinderGeometry(0.014, 0.016, 0.42, 6), steel, s * 0.05, 0.45, 0));
+  g.userData = { tines };
+  const out = new THREE.Group(); g.position.set(0, 0.02, 0.06); g.scale.setScalar(1.25); out.add(g); out.userData = g.userData;
+  return out;
+}
+
 // Glöckchen aus Messing
 // Der Blasebalg: zwei Holzbacken, dazwischen ein Lederbalg, vorn eine Messingdüse. Die Düse zeigt nach vorn (+Z).
 export function bellows() {
@@ -142,6 +156,7 @@ export function makeChar(kind) {
     C.staff.visible = C.shield.visible = false;
     C.bell = bellMesh(0.62); C.bell.visible = false; fix(C.bell, 'hand_r', -side - 0.07, hy - 0.05, 0.02); hang.push(C.bell);
     C.blow = bellows(); C.blow.visible = false; fix(C.blow, 'hand_r', -side - 0.07, hy - 0.05, 0.02);
+    C.fork = fork(); C.fork.visible = false; fix(C.fork, 'hand_r', -side - 0.07, hy - 0.05, 0.02);
     C.beltBell = bellMesh(0.5); C.beltBell.visible = false; fix(C.beltBell, 'pelvis', 0.17, 1.0, 0.09); hang.push(C.beltBell);
   }
   // Bewegungen
@@ -183,6 +198,7 @@ export function makeChar(kind) {
       bones.calf_l.rotateX(RIDE.calf); bones.calf_r.rotateX(RIDE.calf); bones.calf_l.rotateZ(RIDE.shin); bones.calf_r.rotateZ(-RIDE.shin);
       bones.upperarm_l.rotateX(RIDE.arm); bones.upperarm_r.rotateX(RIDE.arm); bones.lowerarm_l.rotateX(RIDE.fore); bones.lowerarm_r.rotateX(RIDE.fore);
     }
+    if (C.fork && C.fork.visible) { const h = C.fork; h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()).multiply(_rq.setFromAxisAngle(_up, C.aimYaw || 0)); h.rotateX(0.5 + (C.pump || 0) * 0.9); const q = Math.sin((C.hum || 0) * 60) * 0.05 * Math.min(1, C.hum || 0); h.userData.tines[0].rotation.z = q; h.userData.tines[1].rotation.z = -q; }
     if (C.blow && C.blow.visible) { const h = C.blow; h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()).multiply(_rq.setFromAxisAngle(_up, C.aimYaw || 0)); const k = C.pump || 0; h.userData.top.rotation.x = -0.34 + k * 0.3; h.userData.skin.scale.y = 1 - k * 0.8; }
     for (const h of hang) if (h.visible) { h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()); }
   };
