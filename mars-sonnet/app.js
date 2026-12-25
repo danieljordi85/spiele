@@ -140,7 +140,7 @@ $('#go').onclick = () => {
 $('#home').onclick = () => { stop(); const s = $('#start'); s.hidden = false; void s.offsetWidth; s.classList.remove('gone'); };
 
 /* ---------- one thing: turn it, open it, read about it ---------- */
-const IDS = Object.keys(OBJECTS), NT = 20;
+const IDS = Object.keys(OBJECTS), NT = 16;
 let cur = null, mode = 'turn', frame = 0, part = null;
 const frameUrl = (id, k) => `img/t_${id}_${String(k).padStart(2, '0')}.webp`;
 
