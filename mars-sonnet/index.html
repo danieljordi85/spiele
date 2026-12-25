@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mars">
+<meta name="theme-color" content="#140c08">
+<link rel="apple-touch-icon" href="img/icon.png">
+<title>Leben auf dem Mars</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="start">
+  <img id="startimg" src="img/hero.webp" alt="Eine Stadt auf dem Mars, davor zwei Menschen im Raumanzug">
+  <div class="starttop">
+    <h1>Leben auf dem Mars</h1>
+    <p>Was braucht es, damit Menschen dort wohnen können?</p>
+  </div>
+  <div class="startbox">
+    <button id="go" class="big">Entdecken</button>
+    <small>Eine echte Mars-Landschaft, darauf Gebäude als 3D-Modelle, wie Forscher sie sich vorstellen.</small>
+  </div>
+</section>
+
+<main id="world" hidden>
+  <div id="stagewrap">
+    <img id="blur" alt="">
+    <div id="pan"><img id="view" alt="Die Siedlung auf dem Mars"><img id="viewnew" alt=""><div id="spots"></div></div>
+    <div id="loading">lädt …</div>
+  </div>
+
+  <header>
+    <button id="home" class="pill">Mars</button>
+    <nav id="views" class="seg">
+      <button data-v="seite" class="on">Von der Seite</button>
+      <button data-v="oben">Von oben</button>
+      <button data-v="nah">Ganz nah</button>
+    </nav>
+    <div class="right">
+      <button id="btnall" class="pill">Alle Sachen</button>
+      <button id="btnq" class="pill accent">Grosse Fragen</button>
+    </div>
+  </header>
+
+  <div id="zoombtns"><button id="zin" aria-label="Grösser">+</button><button id="zout" aria-label="Kleiner">−</button></div>
+
+  <footer>
+    <div id="card">
+      <button id="cardtoggle" aria-label="Text ein- oder ausblenden">▾</button>
+      <div class="yr" id="stageyear"></div>
+      <h2 id="stagetitle"></h2>
+      <p id="stagetext"></p>
+      <div id="needs"></div>
+    </div>
+    <div id="timeline">
+      <button id="play" aria-label="Zeitraffer abspielen">▶</button>
+      <div id="stops"></div>
+    </div>
+  </footer>
+</main>
+
+<div id="sheet" class="overlay" hidden>
+  <div class="bar">
+    <button class="pill close">✕ Zurück</button>
+    <div class="seg" id="modes"><button data-m="turn" class="on">Von allen Seiten</button><button data-m="inside">Aufschneiden</button></div>
+    <div class="right"><button id="prev" class="pill" aria-label="Vorherige">‹</button><button id="next" class="pill" aria-label="Nächste">›</button></div>
+  </div>
+  <div class="split">
+    <div id="viewer">
+      <div id="turn"><img id="turnimg" alt="" draggable="false"><div class="hint" id="turnhint">⟷ Mit dem Finger drehen</div></div>
+      <div id="inside" hidden><div id="insidefit"><img id="insideimg" alt="" draggable="false"><div id="dots"></div></div><div id="partinfo"></div></div>
+    </div>
+    <article id="info"></article>
+  </div>
+</div>
+
+<div id="all" class="overlay" hidden>
+  <div class="bar"><button class="pill close">✕ Zurück</button><h2>Alle Sachen</h2></div>
+  <div id="grid"></div>
+</div>
+
+<div id="topics" class="overlay" hidden>
+  <div class="bar"><button class="pill close">✕ Zurück</button><h2>Grosse Fragen</h2></div>
+  <div class="split topicsplit">
+    <nav id="topiclist"></nav>
+    <article id="topic"></article>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="spots.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
