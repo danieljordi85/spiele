@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Haus im Meer</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Haus im Meer">
+<meta name="theme-color" content="#0d3550">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="stil2.css">
+</head>
+<body>
+<div id="buehne">
+  <div id="himmel"><i class="tag"></i><i class="nacht"></i></div>
+  <div id="welt"></div>
+  <div id="blase" hidden></div>
+  <div id="hud" class="aus">
+    <button id="b-haus" class="rund" aria-label="Ganzes Haus zeigen"><svg viewBox="0 0 48 48"><path d="M5 24 24 7l19 17" fill="none" stroke="#7a3b12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 23v12h26V23L24 12z" fill="#fff6df" stroke="#7a3b12" stroke-width="3"/><path d="M4 41q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#1c7fb5" stroke-width="4" stroke-linecap="round"/><rect x="20" y="24" width="8" height="8" rx="1.5" fill="#58b7e6" stroke="#7a3b12" stroke-width="2"/></svg></button>
+    <button id="b-tag" class="rund" aria-label="Tag oder Nacht"><svg class="so" viewBox="0 0 48 48"><g stroke="#e8890c" stroke-width="4" stroke-linecap="round"><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4"/></g><circle cx="24" cy="24" r="10" fill="#ffc62e" stroke="#e8890c" stroke-width="3"/></svg><svg class="mo" viewBox="0 0 48 48"><path d="M31 6a19 19 0 1 0 11 27A16 16 0 0 1 31 6z" fill="#ffe9a3" stroke="#5a6bc0" stroke-width="3" stroke-linejoin="round"/><path d="m37 12 1.6 3.6 3.9.4-2.9 2.6.8 3.9-3.4-2-3.4 2 .8-3.9-2.9-2.6 3.9-.4z" fill="#ffd75a"/></svg></button>
+    <button id="b-ton" class="rund" aria-label="Ton an oder aus"><svg viewBox="0 0 48 48"><path d="M7 18h8l11-9v30l-11-9H7z" fill="#fff6df" stroke="#7a3b12" stroke-width="3" stroke-linejoin="round"/><path class="an" d="M32 17q5 7 0 14M37 12q9 12 0 24" fill="none" stroke="#7a3b12" stroke-width="4" stroke-linecap="round"/><path class="aus" d="m33 18 10 12M43 18 33 30" stroke="#c0392b" stroke-width="4" stroke-linecap="round"/></svg></button>
+    <div id="schild"></div>
+  </div>
+  <div id="wahl" hidden></div>
+  <div id="ueber" hidden></div>
+  <div id="titel">
+    <div class="t-schild"><h1></h1><p></p></div>
+    <button id="los" disabled>Einen Moment …</button>
+  </div>
+</div>
+<script>
+'use strict';
+(async () => {
+  const w = (l) => String.fromCharCode(...l.map((c) => c - 5)), A = w([84, 113, 110]), B = w([83, 102, 105, 110, 102]), los = document.getElementById('los'), t = document.getElementById('titel');
+  t.querySelector('h1').textContent = A + 's Haus im Meer'; t.querySelector('p').textContent = 'Von ' + B + ' für ' + A;
+  const hol = async (u, art) => { for (let v = 0; ; v++) { try { const r = await fetch(u); if (!r.ok) throw r.status; return await r[art](); } catch (e) { if (v > 6) { los.textContent = 'Kein Internet. Bitte neu laden.'; throw e; } await new Promise((r) => setTimeout(r, 700 * (v + 1))); } } };
+  const [js, z] = await Promise.all([hol('spiel.js', 'text'), hol('img/z.dat', 'arrayBuffer')]);
+  window.__z = URL.createObjectURL(new Blob([new Uint8Array(z).map((b, i) => b ^ (37 + i * 7) & 255)], { type: 'image/webp' }));
+  const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js.replace(/\ue001/g, A).replace(/\ue002/g, B).replace(/\ue003/g, A.toUpperCase())], { type: 'text/javascript' })); document.body.appendChild(s);
+})();
+if ('serviceWorker' in navigator) { const hatte = !!navigator.serviceWorker.controller; addEventListener('load', () => { navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {}); });
+  /* neue Version: nur neu laden, solange noch das Titelbild zu sehen ist, nie mitten im Spiel */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { const t = document.getElementById('titel'); if (hatte && !t.hidden && !t.classList.contains('weg')) location.reload(); }); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
