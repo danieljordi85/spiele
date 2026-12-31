@@ -7,6 +7,6 @@ Startseite: https://danieljordi85.github.io/spiele/
 - `haus-im-meer/` : Haus im Meer (Rätsel-Abenteuer auf fünf Inseln, fürs iPad, läuft auch ohne Internet)
 - `mars-sonnet/` : Leben auf dem Mars (interaktives Modell zum Entdecken, Version von Claude Sonnet)
 
-Weitere Spiele wohnen im Bereich `mein-traumhaus` (Traumhaus, Abenteuer, Element-Hund) und sind auf der Startseite verlinkt.
+Weitere Spiele wohnen im Bereich `mein-traumhaus` (Traumhaus Abenteuer, Element-Hund) und sind auf der Startseite verlinkt.
 
 Figuren, Tiere und Landschaft im Glocken-Spiel stammen aus freien Bausätzen von Quaternius (CC0).
